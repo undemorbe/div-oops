@@ -44,7 +44,7 @@ services:
 
   postgres:
     image: postgres:16.10-alpine3.22
-    restart: no
+    restart: unless-stopped
     mem_limit: 256m
     cpus: 2.0
     environment:
