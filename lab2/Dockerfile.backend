@@ -15,7 +15,7 @@ FROM golang:1.25.11
 
 RUN apt-get update && \
     apt-get upgrade -y && \
-    apt-get purge -y openssh-client && \
+    apt-get purge -y openssh-client linux-libc-dev && \
     apt-get autoremove -y && \
     apt-get clean && \
     rm -rf /var/lib/apt/lists/*
