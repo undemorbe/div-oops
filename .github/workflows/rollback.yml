@@ -1,0 +1,79 @@
+name: Rollback
+
+on:
+  workflow_dispatch:
+    inputs:
+      commit_sha:
+        description: "Sha прошлого релиза"
+        required: true
+        type: string
+
+permissions:
+  contents: read
+  packages: read
+
+concurrency:
+  group: production-deploy
+  cancel-in-progress: false
+
+jobs:
+  rollback:
+    name: Rollback
+    runs-on: [self-hosted, Windows, X64, todo-prod]
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7.0.1
+
+      - name: Rollback
+        shell: pwsh
+        env:
+          GHCR_USER: ${{ github.actor }}
+          GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          COMMIT_SHA: ${{ inputs.commit_sha }}
+        run: |
+          $ErrorActionPreference = "Stop"
+
+          $sha = $env:COMMIT_SHA.Trim().ToLowerInvariant()
+
+          if ($sha -notmatch '^[0-9a-f]{40}$') {
+            throw "Invalid commit SHA"
+          }
+
+          $timer = [System.Diagnostics.Stopwatch]::StartNew()
+
+          $env:GHCR_TOKEN | docker login ghcr.io -u $env:GHCR_USER --password-stdin
+          if ($LASTEXITCODE -ne 0) { throw "GHCR login failed" }
+
+          docker pull "ghcr.io/undemorbe/div-oops/backend:$sha"
+          if ($LASTEXITCODE -ne 0) { throw "Backend pull failed" }
+
+          docker pull "ghcr.io/undemorbe/div-oops/frontend:$sha"
+          if ($LASTEXITCODE -ne 0) { throw "Frontend pull failed" }
+
+          docker tag "ghcr.io/undemorbe/div-oops/backend:$sha" todo-backend:good
+          docker tag "ghcr.io/undemorbe/div-oops/frontend:$sha" todo-frontend:good
+
+          docker compose -p todo-app -f lab2/docker-compose.yml up -d --no-build --remove-orphans
+          if ($LASTEXITCODE -ne 0) { throw "Rollback failed" }
+
+          $deadline = (Get-Date).AddMinutes(2)
+          $healthy = $false
+
+          do {
+            curl.exe --fail --silent --output NUL http://localhost:8080/
+
+            if ($LASTEXITCODE -eq 0) {
+              $healthy = $true
+              break
+            }
+
+            Start-Sleep -Seconds 3
+          } while ((Get-Date) -lt $deadline)
+
+          if (-not $healthy) {
+            throw "Application is unavailable after rollback"
+          }
+
+          Write-Host "Rollback прошел успешно"
+          Write-Host "Rollback time: $($timer.Elapsed.TotalSeconds) seconds"
