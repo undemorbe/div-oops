@@ -3,7 +3,6 @@ package main
 import (
 	"net/http"
 	"os"
-	"time"
 
 	"github.com/gin-gonic/gin"
 	"github.com/joho/godotenv"
@@ -42,12 +41,12 @@ func main() {
 
 	Log.Info("Сервер запущен на порту :" + port)
 
-	timer := time.NewTimer(time.Minute)
+	// timer := time.NewTimer(time.Minute)
 
-	go func() {
-		<-timer.C
-		panic("Запланированная паника")
-	}()
+	// go func() {
+	// 	<-timer.C
+	// 	panic("Запланированная паника")
+	// }()
 
 	if err := r.Run(":" + port); err != nil {
 		Log.Error(err)
