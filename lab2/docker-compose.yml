@@ -32,7 +32,7 @@ services:
       DB_USER: todo_list_user
       DB_PASSWORD: "12345678"
       DB_NAME: todo_list_db
-    restart: unless-stopped
+    restart: no
     mem_limit: 256m
     cpus: 1.00
     depends_on:
