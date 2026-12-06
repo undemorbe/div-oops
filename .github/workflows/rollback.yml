@@ -25,11 +25,16 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v7.0.1
 
+      - name: GHCR login
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
       - name: Rollback
         shell: powershell
         env:
-          GHCR_USER: ${{ github.actor }}
-          GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           COMMIT_SHA: ${{ inputs.commit_sha }}
         run: |
           $ErrorActionPreference = "Stop"
@@ -42,9 +47,6 @@ jobs:
 
           $timer = [System.Diagnostics.Stopwatch]::StartNew()
 
-          $env:GHCR_TOKEN | docker login ghcr.io -u $env:GHCR_USER --password-stdin
-          if ($LASTEXITCODE -ne 0) { throw "GHCR login failed" }
-
           docker pull "ghcr.io/undemorbe/div-oops/backend:$sha"
           if ($LASTEXITCODE -ne 0) { throw "Backend pull failed" }
 
@@ -52,7 +54,10 @@ jobs:
           if ($LASTEXITCODE -ne 0) { throw "Frontend pull failed" }
 
           docker tag "ghcr.io/undemorbe/div-oops/backend:$sha" todo-backend:good
+          if ($LASTEXITCODE -ne 0) { throw "Backend tag failed" }
+
           docker tag "ghcr.io/undemorbe/div-oops/frontend:$sha" todo-frontend:good
+          if ($LASTEXITCODE -ne 0) { throw "Frontend tag failed" }
 
           docker compose -p todo-app -f lab2/docker-compose.yml up -d --no-build --remove-orphans
           if ($LASTEXITCODE -ne 0) { throw "Rollback failed" }
